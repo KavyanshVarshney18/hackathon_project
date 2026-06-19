@@ -1,19 +1,18 @@
-import React, { useState, useMemo } from 'react';
-import { ChevronUp, ChevronDown, ChevronsUpDown, Database, ChevronLeft, ChevronRight } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { ChevronUp, ChevronDown, ChevronsUpDown, Database } from 'lucide-react';
 import { formatCellValue } from '../../utils/formatData';
 
 /**
  * DataTable grid rendering records in page segments.
  */
 export default function DataTable({ data = [], columns = [], isLoading = false }) {
-  const [currentPage, setCurrentPage] = useState(1);
+  const [visibleCount, setVisibleCount] = useState(50);
   const [sortConfig, setSortConfig] = useState({ key: '', direction: '' }); // '' | 'asc' | 'desc'
-  const itemsPerPage = 25;
   
-  // Reset pagination when data changes
-  React.useEffect(() => {
-    setCurrentPage(1);
-  }, [data]);
+  // Reset pagination when data or sorting configuration changes
+  useEffect(() => {
+    setVisibleCount(50);
+  }, [data, sortConfig]);
 
   // Handle header click to trigger sorting
   const handleSort = (key) => {
@@ -28,7 +27,6 @@ export default function DataTable({ data = [], columns = [], isLoading = false }
       }
     }
     setSortConfig({ key, direction });
-    setCurrentPage(1); // Reset to page 1 on sort
   };
 
   // Sort and filter data dynamically
@@ -63,18 +61,21 @@ export default function DataTable({ data = [], columns = [], isLoading = false }
     return sorted;
   }, [data, sortConfig]);
 
-  // Paginated chunk
-  const paginatedData = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return sortedData.slice(startIndex, startIndex + itemsPerPage);
-  }, [sortedData, currentPage]);
+  // Visible chunk (infinite scroll)
+  const visibleData = useMemo(() => {
+    return sortedData.slice(0, visibleCount);
+  }, [sortedData, visibleCount]);
 
-  const totalPages = Math.max(1, Math.ceil(sortedData.length / itemsPerPage));
-  const hasPrevPage = currentPage > 1;
-  const hasNextPage = currentPage < totalPages;
-  
-  const showingStart = sortedData.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
-  const showingEnd = Math.min(currentPage * itemsPerPage, sortedData.length);
+  // Scroll event handler for infinite scrolling
+  const handleScroll = (e) => {
+    const { scrollTop, clientHeight, scrollHeight } = e.target;
+    // Trigger when user scrolls to within 45px of the bottom
+    if (scrollHeight - scrollTop - clientHeight < 45) {
+      if (visibleCount < sortedData.length) {
+        setVisibleCount((prev) => Math.min(prev + 50, sortedData.length));
+      }
+    }
+  };
 
   // Render sorting arrows
   const renderSortIndicator = (key) => {
@@ -89,7 +90,10 @@ export default function DataTable({ data = [], columns = [], isLoading = false }
   return (
     <div className="w-full bg-surface border border-border rounded-xl overflow-hidden shadow-xl flex flex-col">
       {/* Table grid wrapper */}
-      <div className="overflow-x-auto overflow-y-auto max-h-[550px] relative">
+      <div 
+        onScroll={handleScroll}
+        className="overflow-x-auto overflow-y-auto max-h-[550px] relative"
+      >
         <table className="w-full text-left border-collapse">
           {/* Sticky Header */}
           <thead className="sticky top-0 z-10 bg-surface-2 shadow-sm">
@@ -122,7 +126,7 @@ export default function DataTable({ data = [], columns = [], isLoading = false }
                   ))}
                 </tr>
               ))
-            ) : paginatedData.length === 0 ? (
+            ) : visibleData.length === 0 ? (
               /* Empty state */
               <tr>
                 <td colSpan={columns.length || 1} className="py-16 text-center">
@@ -135,7 +139,7 @@ export default function DataTable({ data = [], columns = [], isLoading = false }
               </tr>
             ) : (
               /* Records */
-              paginatedData.map((row, rIndex) => (
+              visibleData.map((row, rIndex) => (
                 <tr
                   key={rIndex}
                   className={`transition-colors duration-100 hover:bg-accent hover:bg-opacity-[0.08] ${
@@ -159,33 +163,17 @@ export default function DataTable({ data = [], columns = [], isLoading = false }
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 border-t border-border bg-surface-2/30">
           {/* Range string */}
           <span className="text-xs text-text-muted font-sans">
-            Showing <span className="text-text font-semibold">{showingStart}</span>–
-            <span className="text-text font-semibold">{showingEnd}</span> of{' '}
+            Showing <span className="text-text font-semibold">{visibleData.length}</span> of{' '}
             <span className="text-text font-semibold">{sortedData.length}</span> records
           </span>
 
-          {/* Pagination CTAs */}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              disabled={!hasPrevPage}
-              className="p-1.5 border border-border text-text-muted hover:text-text disabled:opacity-30 rounded-lg hover:bg-surface-2 transition-all cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            
-            <span className="text-xs text-text-muted font-heading font-semibold px-2">
-              Page {currentPage} of {totalPages}
-            </span>
-
-            <button
-              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              disabled={!hasNextPage}
-              className="p-1.5 border border-border text-text-muted hover:text-text disabled:opacity-30 rounded-lg hover:bg-surface-2 transition-all cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
+          {/* Loader indicator when more records are available */}
+          {visibleData.length < sortedData.length && (
+            <div className="flex items-center gap-1.5 text-xs text-accent font-heading font-semibold animate-pulse">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-ping" />
+              Scroll down to load more records
+            </div>
+          )}
         </div>
       )}
     </div>

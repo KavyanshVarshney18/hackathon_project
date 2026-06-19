@@ -21,9 +21,9 @@ import PromptInput from '../components/NLP/PromptInput';
 import PdfExport from '../components/Export/PdfExport';
 
 // Icons
-import { Layers, Sparkles, Filter, ChevronUp, ChevronDown, Menu, X, CheckCircle, Sun, Moon } from 'lucide-react';
+import { Layers, Sparkles, Filter, ChevronUp, ChevronDown, Menu, X, CheckCircle, Sun, Moon, LogOut } from 'lucide-react';
 
-export default function Dashboard() {
+export default function Dashboard({ onLogout }) {
   const { state, dispatch } = useData();
   const [activeTab, setActiveTab] = useState('explorer'); // 'explorer' | 'chart'
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -204,6 +204,17 @@ export default function Dashboard() {
               <Moon className="w-4 h-4 text-accent" />
             )}
           </button>
+
+          {/* Logout Button */}
+          {onLogout && (
+            <button
+              onClick={onLogout}
+              className="p-2 bg-surface-2 hover:bg-danger/10 border border-border hover:border-danger/30 text-text hover:text-danger rounded-full cursor-pointer transition-colors shadow-sm focus:outline-none flex items-center justify-center select-none"
+              title="Logout"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          )}
           
           <span className="text-xs font-heading font-semibold text-text bg-surface-2 px-3 py-1 rounded-full border border-border/80">
             {state.entity === 'User' ? 'Users Dataset' : 'Positions Dataset'}

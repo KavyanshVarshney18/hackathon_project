@@ -1,6 +1,7 @@
-import React, { Component } from 'react';
+import React, { Component, useState } from 'react';
 import { DataProvider } from './context/DataContext';
 import Dashboard from './pages/Dashboard';
+import Login from './components/Auth/Login';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 
 /**
@@ -52,11 +53,29 @@ class ErrorBoundary extends Component {
 }
 
 function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(
+    sessionStorage.getItem('isAuthenticated') === 'true'
+  );
+
+  const handleLoginSuccess = () => {
+    setIsAuthenticated(true);
+    sessionStorage.setItem('isAuthenticated', 'true');
+  };
+
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+    sessionStorage.removeItem('isAuthenticated');
+  };
+
   return (
     <ErrorBoundary>
-      <DataProvider>
-        <Dashboard />
-      </DataProvider>
+      {isAuthenticated ? (
+        <DataProvider>
+          <Dashboard onLogout={handleLogout} />
+        </DataProvider>
+      ) : (
+        <Login onLoginSuccess={handleLoginSuccess} />
+      )}
     </ErrorBoundary>
   );
 }
