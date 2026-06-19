@@ -66,6 +66,7 @@ export default function Dashboard({ onLogout }) {
       } else {
         const flattened = prepareTableData(data);
         const fields = entityName === 'User' ? fetchUserFields() : fetchPositionFields();
+        const timestamp = new Date().toLocaleTimeString();
         
         dispatch({
           type: 'SET_DATA',
@@ -73,10 +74,11 @@ export default function Dashboard({ onLogout }) {
             rawData: flattened,
             filteredData: flattened,
             columns: fields,
+            lastFetched: timestamp,
           },
         });
         
-        setLastFetched(new Date().toLocaleTimeString());
+        setLastFetched(timestamp);
         
         // Auto-aggregate chart if a group-by is already defined
         if (state.chartConfig.groupByField) {
@@ -91,10 +93,19 @@ export default function Dashboard({ onLogout }) {
 
   // Toggle Entity (Users vs Positions)
   const handleEntityChange = (newEntity) => {
-    dispatch({ type: 'SET_ENTITY', payload: newEntity });
     setIsFilterOpen(false);
-    // Fetch fresh data for the new entity (resets filters and configs automatically in reducer)
-    handleFetch(newEntity, []);
+    const cached = state.cache?.[newEntity];
+    
+    if (cached) {
+      dispatch({
+        type: 'RESTORE_FROM_CACHE',
+        payload: { entity: newEntity },
+      });
+      setLastFetched(cached.lastFetched);
+    } else {
+      dispatch({ type: 'SET_ENTITY', payload: newEntity });
+      handleFetch(newEntity, []);
+    }
   };
 
   // Pull Data Trigger

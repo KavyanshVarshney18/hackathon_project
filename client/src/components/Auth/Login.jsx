@@ -1,5 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { Lock, User, Sparkles, AlertCircle, Sun, Moon, Layers } from 'lucide-react';
+import { z } from 'zod';
+import axios from 'axios';
+
+// Schema for frontend Zod login validation
+const loginSchema = z.object({
+  username: z.string()
+    .min(3, "Username must be at least 3 characters long")
+    .max(50, "Username cannot exceed 50 characters")
+    .regex(/^GLA_USER_10$/, "Access restricted. Only GLA_USER_10 is authorized."),
+  password: z.string()
+    .min(6, "Password must be at least 6 characters long"),
+});
 
 /**
  * Premium frontend Login page.
@@ -23,37 +35,41 @@ export default function Login({ onLoginSuccess }) {
     localStorage.setItem('theme', theme);
   }, [theme]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
     
-    if (!username.trim() || !password.trim()) {
-      setError('Please fill in all fields.');
+    // Validate form inputs with Zod
+    const validation = loginSchema.safeParse({
+      username: username.trim(),
+      password: password.trim(),
+    });
+
+    if (!validation.success) {
+      setError(validation.error.issues[0].message);
       return;
     }
 
     setIsLoading(true);
 
-    // Simulate slight network validation latency
-    setTimeout(() => {
-      const uTrim = username.trim();
-      const pTrim = password.trim();
+    try {
+      const response = await axios.post('/api/login', {
+        username: username.trim(),
+        password: password.trim(),
+      });
 
-      // Accept Team 10, Team 1, or Env credentials
-      const isValidTeam10 = uTrim === 'GLA_USER_10' && pTrim === 'Qggllf426!';
-      const isValidTeam1 = uTrim === 'GLA_USER_1' && pTrim === 'Fjvezb333@';
-      
-      const envUser = import.meta.env.VITE_SF_USER;
-      const envPass = import.meta.env.VITE_SF_PASS;
-      const isValidEnv = envUser && envPass && uTrim === envUser && pTrim === envPass;
-
-      if (isValidTeam10 || isValidTeam1 || isValidEnv) {
+      if (response.data?.success) {
         onLoginSuccess();
       } else {
-        setError('Invalid username or password. Please try again.');
+        setError(response.data?.error || 'Authentication failed.');
         setIsLoading(false);
       }
-    }, 800);
+    } catch (err) {
+      console.error('Authentication Error:', err);
+      const serverError = err.response?.data?.error || err.message || 'Server connection error during login.';
+      setError(serverError);
+      setIsLoading(false);
+    }
   };
 
   const handleToggleTheme = () => {

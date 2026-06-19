@@ -23,7 +23,7 @@ const getAuthHeader = () => {
  * @returns {Promise<{ data: Array, totalCount: number, error: string|null }>}
  */
 export async function fetchEntityData(entity, options = {}) {
-  const maxRows = 500;
+  const maxRows = 5000;
   const pageSize = 100;
   let allResults = [];
   let skip = 0;
@@ -31,17 +31,20 @@ export async function fetchEntityData(entity, options = {}) {
   try {
     const authHeader = getAuthHeader();
     
+    // Auto-exclude test records with "N/A" location values to preserve clean analytics
+    let filterStr = "location ne 'N/A'";
+    if (options.filter) {
+      filterStr = `(${options.filter}) and (location ne 'N/A')`;
+    }
+    
     // We run a skip loop to fetch pages up to maxRows
     while (allResults.length < maxRows) {
       const params = {
         $top: pageSize,
         $skip: skip,
         $format: 'json',
+        $filter: filterStr,
       };
-      
-      if (options.filter) {
-        params.$filter = options.filter;
-      }
       
       const response = await axios.get(`${BASE_URL}/${entity}`, {
         headers: {

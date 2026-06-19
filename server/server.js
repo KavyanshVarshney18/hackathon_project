@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import axios from 'axios';
 import dotenv from 'dotenv';
+import { z } from 'zod';
 
 // Load environment variables from .env file
 dotenv.config();
@@ -146,6 +147,40 @@ Rules: groupByField must be categorical. aggregationField required only for sum/
     console.error('[NLP Proxy Error] Failed to parse query:', error.message);
     const errorMsg = error.response?.data?.error?.message || error.message || 'Error processing request';
     res.status(500).json({ chartConfig: null, error: errorMsg });
+  }
+});
+
+// Schema for Zod login validation
+const loginSchema = z.object({
+  username: z.string()
+    .min(3, "Username must be at least 3 characters long")
+    .max(50, "Username cannot exceed 50 characters")
+    .regex(/^GLA_USER_10$/, "Access restricted. Only GLA_USER_10 is authorized."),
+  password: z.string()
+    .min(6, "Password must be at least 6 characters long"),
+});
+
+// Authentication endpoint with Zod validation
+app.post('/api/login', (req, res) => {
+  const result = loginSchema.safeParse(req.body);
+  
+  if (!result.success) {
+    const errorMessage = result.error.issues[0].message;
+    return res.status(400).json({ success: false, error: errorMessage });
+  }
+
+  const { username, password } = result.data;
+  
+  // Match strictly against Team 10 credentials (from env or defaults)
+  const team10User = process.env.SF_USER || 'GLA_USER_10';
+  const team10Pass = process.env.SF_PASS || 'Qggllf426!';
+  
+  if (username === team10User && password === team10Pass) {
+    console.log(`[Auth] User ${username} successfully authenticated.`);
+    return res.json({ success: true, user: username });
+  } else {
+    console.warn(`[Auth Warning] Failed authentication attempt for: ${username}`);
+    return res.status(401).json({ success: false, error: 'Invalid username or password. Please try again.' });
   }
 });
 

@@ -20,6 +20,10 @@ const initialState = {
   },
   aggregatedData: [],
   totalFetched: 0,
+  cache: {
+    User: null,
+    Position: null,
+  },
 };
 
 // Reducer function to handle state updates
@@ -29,9 +33,19 @@ function dataReducer(state, action) {
       return {
         ...initialState,
         entity: action.payload,
+        cache: state.cache, // preserve the cache!
       };
       
-    case 'SET_DATA':
+    case 'SET_DATA': {
+      const updatedCache = {
+        ...state.cache,
+        [state.entity]: {
+          rawData: action.payload.rawData,
+          filteredData: action.payload.filteredData || action.payload.rawData,
+          columns: action.payload.columns || [],
+          lastFetched: action.payload.lastFetched,
+        },
+      };
       return {
         ...state,
         rawData: action.payload.rawData,
@@ -40,7 +54,31 @@ function dataReducer(state, action) {
         totalFetched: action.payload.rawData.length,
         isLoading: false,
         error: null,
+        cache: updatedCache,
       };
+    }
+    
+    case 'RESTORE_FROM_CACHE': {
+      const restored = state.cache[action.payload.entity];
+      return {
+        ...state,
+        entity: action.payload.entity,
+        rawData: restored.rawData,
+        filteredData: restored.filteredData,
+        columns: restored.columns,
+        totalFetched: restored.rawData.length,
+        isLoading: false,
+        error: null,
+        filters: [], // reset filters on switch
+        chartConfig: {
+          chartType: 'bar',
+          groupByField: '',
+          aggregation: 'count',
+          aggregationField: '',
+        },
+        aggregatedData: [],
+      };
+    }
       
     case 'SET_LOADING':
       return {
